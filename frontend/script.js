@@ -17,7 +17,15 @@
 // ═══════════════════════════════════════════════════════════════
 // ▸ CONFIGURATION
 // ═══════════════════════════════════════════════════════════════
-const RELAY_URL = 'https://image-esp32-cam.onrender.com';
+const DEFAULT_CLOUD_URL = 'https://image-esp32-cam.onrender.com';
+const LOCAL_RELAY_URL   = 'http://localhost:3001';
+
+// Auto-switch: If running locally or from local file, point to local relay
+const isLocal = window.location.hostname === 'localhost' ||
+                window.location.hostname === '127.0.0.1' ||
+                window.location.protocol === 'file:';
+
+const RELAY_URL = isLocal ? LOCAL_RELAY_URL : DEFAULT_CLOUD_URL;
 const POLL_INTERVAL_MS = 200;
 // ═══════════════════════════════════════════════════════════════
 

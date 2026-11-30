@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: cameo-relay
+    env: node
+    rootDir: relay-server
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    autoDeploy: true
