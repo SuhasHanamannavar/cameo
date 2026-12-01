@@ -1,10 +1,8 @@
 @echo off
-title ESP32-CAM Surveillance Publisher
+title ESP32-CAM USB-to-TTL Publisher
 cd /d "%~dp0"
 echo ========================================================
-echo   Starting Adaptive Publisher
-echo   - Tries USB Serial (ESP32-CAM)
-echo   - Automatically falls back to Laptop Webcam if no port
+echo   Starting ESP32-CAM USB-to-TTL Serial Publisher
 echo ========================================================
 python publisher.py %*
 pause
