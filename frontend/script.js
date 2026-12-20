@@ -9,11 +9,15 @@
 const DEFAULT_CLOUD_URL = 'https://image-esp32-cam.onrender.com';
 const LOCAL_RELAY_URL   = 'http://localhost:3001';
 
-const isLocal = window.location.hostname === 'localhost' ||
-                window.location.hostname === '127.0.0.1' ||
-                window.location.protocol === 'file:';
-
-const RELAY_URL = isLocal ? LOCAL_RELAY_URL : DEFAULT_CLOUD_URL;
+// Use same-origin when served directly by relay-server (localhost, LAN IP, or Cloudflare Tunnel)
+// Use local relay for file://, and cloud relay for Vercel static hosting
+const host = window.location.hostname;
+let RELAY_URL = DEFAULT_CLOUD_URL;
+if (window.location.protocol === 'file:') {
+  RELAY_URL = LOCAL_RELAY_URL;
+} else if (!host.endsWith('vercel.app')) {
+  RELAY_URL = window.location.origin;
+}
 const POLL_INTERVAL_MS = 250;
 // ═══════════════════════════════════════════════════════════════
 
