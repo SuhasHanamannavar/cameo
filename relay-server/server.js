@@ -1,13 +1,14 @@
 /**
- * ESP32-CAM Cloud Relay Server — Zero-Latency Edition
+ * ESP32-CAM Cloud Relay Server — Forest & Zero-Latency Edition
  *
- * A lightweight Express server acting as an in-memory frame broker.
- * Designed to prevent the Cache Trap with aggressive no-cache headers
- * on every response.
+ * A lightweight Express server acting as an in-memory frame & wildlife-alert
+ * broker. Designed to prevent the Cache Trap with aggressive no-cache headers
+ * and support low-bandwidth forest deployments (10s heartbeat threshold).
  *
  * Routes:
- *   POST /upload        — Receives base64 JPEG frames from the publisher
- *   GET  /latest-frame  — Serves the freshest frame (4s timeout, NO CACHING)
+ *   POST /upload        — Receives base64 JPEG frames + optional AI detection metadata
+ *   GET  /latest-frame  — Serves the freshest frame + detections + recent alerts (NO-CACHE)
+ *   GET  /detections    — Returns the latest 25 wildlife/human sightings
  *   GET  /health        — Health check endpoint
  */
 
@@ -21,22 +22,27 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
-// ─── In-Memory Frame Store ───────────────────────────────────
+// ─── In-Memory Frame & Alert Store ───────────────────────────
 let latestFrame = null;
 let lastUpdateTime = 0;
+let latestDetections = [];
+let latestAlertLevel = 'none';
+let latestMode = 'normal';
+let recentAlerts = [];
 
 // ─── Constants ───────────────────────────────────────────────
-const OFFLINE_THRESHOLD_MS = 4000; // 4 seconds
+// 10 seconds allows 3–5s low-bandwidth forest heartbeats to stay online
+const OFFLINE_THRESHOLD_MS = 10000;
+const MAX_RECENT_ALERTS = 25;
 
 // ─── Routes ──────────────────────────────────────────────────
 
 /**
  * POST /upload
- * Expects JSON: { "image": "base64_encoded_jpeg_string" }
- * Stores the frame in memory with a fresh timestamp.
+ * Expects JSON: { "image": "base64_jpeg", "detections"?: [...], "alertLevel"?: "...", "mode"?: "..." }
  */
 app.post('/upload', (req, res) => {
-  const { image } = req.body;
+  const { image, detections, alertLevel, capturedAt, mode } = req.body || {};
 
   if (!image) {
     return res.status(400).json({ error: 'Missing "image" field in request body' });
@@ -44,42 +50,66 @@ app.post('/upload', (req, res) => {
 
   latestFrame = image;
   lastUpdateTime = Date.now();
+  latestDetections = Array.isArray(detections) ? detections : [];
+  latestAlertLevel = alertLevel || 'none';
+  latestMode = mode || 'normal';
+
+  if (latestDetections.length > 0) {
+    const entry = {
+      timestamp: capturedAt || new Date().toISOString(),
+      alertLevel: latestAlertLevel,
+      detections: latestDetections
+    };
+    recentAlerts.unshift(entry);
+    if (recentAlerts.length > MAX_RECENT_ALERTS) {
+      recentAlerts = recentAlerts.slice(0, MAX_RECENT_ALERTS);
+    }
+  }
 
   return res.status(200).json({ status: 'ok', timestamp: lastUpdateTime });
 });
 
 /**
  * GET /latest-frame
- *
- * CRITICAL: Aggressive no-cache headers to prevent the Cache Trap.
- * Without these, browsers, CDNs, and Vercel's edge network will serve
- * stale frozen frames instead of live data.
- *
- * Returns the latest frame if received within the last 4 seconds,
- * otherwise returns offline status.
+ * Returns the latest frame if received within the last 10 seconds,
+ * along with current detections and recent wildlife/human alerts.
  */
 app.get('/latest-frame', (req, res) => {
-  // ── CACHE BUSTING — The most important 3 lines in this server ──
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
-  // ───────────────────────────────────────────────────────────────
 
   const elapsed = Date.now() - lastUpdateTime;
 
   if (latestFrame && elapsed < OFFLINE_THRESHOLD_MS) {
     return res.status(200).json({
       status: 'online',
-      image: latestFrame
+      image: latestFrame,
+      detections: latestDetections,
+      alertLevel: latestAlertLevel,
+      mode: latestMode,
+      recentAlerts
     });
   }
 
-  return res.status(200).json({ status: 'offline' });
+  return res.status(200).json({
+    status: 'offline',
+    recentAlerts
+  });
+});
+
+/**
+ * GET /detections
+ * Returns recent wildlife and human sightings.
+ */
+app.get('/detections', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({ recentAlerts });
 });
 
 /**
  * GET /health
- * Simple health check for deployment platforms.
+ * Health check for deployment platforms.
  */
 app.get('/health', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -88,16 +118,18 @@ app.get('/health', (req, res) => {
     status: 'healthy',
     uptime: process.uptime(),
     frameBuffered: latestFrame !== null,
-    lastFrameAge: latestFrame ? Date.now() - lastUpdateTime : null
+    lastFrameAge: latestFrame ? Date.now() - lastUpdateTime : null,
+    alertCount: recentAlerts.length
   });
 });
 
 // ─── Start Server ────────────────────────────────────────────
 app.listen(PORT, () => {
-  console.log(`\n🛰️  ESP32-CAM Relay Server (Zero-Latency Edition)`);
-  console.log(`   ├─ Status:   RUNNING`);
-  console.log(`   ├─ Port:     ${PORT}`);
-  console.log(`   ├─ Upload:   POST /upload`);
-  console.log(`   ├─ Stream:   GET  /latest-frame  (NO-CACHE enforced)`);
-  console.log(`   └─ Health:   GET  /health\n`);
+  console.log(`\n🛰️  ESP32-CAM Relay Server (Forest & Zero-Latency Edition)`);
+  console.log(`   ├─ Status:     RUNNING`);
+  console.log(`   ├─ Port:       ${PORT}`);
+  console.log(`   ├─ Upload:     POST /upload`);
+  console.log(`   ├─ Stream:     GET  /latest-frame  (NO-CACHE enforced)`);
+  console.log(`   ├─ Detections: GET  /detections`);
+  console.log(`   └─ Health:     GET  /health\n`);
 });

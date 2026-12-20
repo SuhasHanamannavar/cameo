@@ -1,0 +1,6 @@
+pyserial>=3.5
+opencv-python>=4.7.0
+numpy>=1.23.0
+requests>=2.23.0
+ultralytics>=8.3.0
+onnxruntime>=1.16.0

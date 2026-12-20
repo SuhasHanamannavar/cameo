@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Real-time ESP32-CAM security surveillance dashboard with cloud-relayed live video feed and face detection." />
+  <meta name="description" content="Real-time ESP32-CAM forest wildlife and security surveillance dashboard with offline AI detection and low-bandwidth relay." />
   <meta name="theme-color" content="#0d1117" />
   <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>Security Stream Portal — ESP32-CAM Live Feed</title>
+  <title>Forest Wildlife & Security Portal — ESP32-CAM</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -28,8 +28,8 @@
             </svg>
           </div>
           <div class="logo-text">
-            <span class="logo-title">Security Stream Portal</span>
-            <span class="logo-subtitle">ESP32-CAM • Cloud Relay • Live</span>
+            <span class="logo-title">Forest Wildlife & Security Portal</span>
+            <span class="logo-subtitle">ESP32-CAM • Offline AI • Low-Network Relay</span>
           </div>
         </div>
         <div class="header-time" id="header-time">
@@ -46,13 +46,13 @@
           <span class="badge-dot" id="badge-system-dot"></span>
           <span id="badge-system-text">Connecting…</span>
         </div>
-        <div class="badge badge--info">
+        <div class="badge badge--info" id="badge-ai">
           <span class="badge-dot"></span>
-          Latency: Ultra-Low
+          <span id="badge-ai-text">AI: Wildlife + Human</span>
         </div>
-        <div class="badge badge--info badge--bandwidth">
+        <div class="badge badge--info badge--bandwidth" id="badge-mode">
           <span class="badge-dot"></span>
-          Bandwidth: QQVGA
+          <span id="badge-mode-text">Link: Adaptive</span>
         </div>
       </div>
     </div>
@@ -60,93 +60,111 @@
 
   <!-- ═══ MAIN CONTENT ═══ -->
   <main class="main">
-    <div class="stream-container offline" id="stream-container">
+    <div class="dashboard-stack">
+      <div class="stream-container offline" id="stream-container">
 
-      <!-- Stream top bar -->
-      <div class="stream-header">
-        <div class="stream-label">
-          <div class="rec-indicator hidden" id="rec-indicator">
-            <span class="rec-dot"></span>
-            <span class="rec-text">REC</span>
+        <!-- Stream top bar -->
+        <div class="stream-header">
+          <div class="stream-label">
+            <div class="rec-indicator hidden" id="rec-indicator">
+              <span class="rec-dot"></span>
+              <span class="rec-text">REC</span>
+            </div>
+            <span class="cam-label" id="cam-label">CAM-01 • DISCONNECTED</span>
           </div>
-          <span class="cam-label" id="cam-label">CAM-01 • DISCONNECTED</span>
+          <div class="stream-label-right">
+            <span class="stream-meta" id="stream-meta">ESP32-CAM TTL</span>
+            <span class="stream-fps" id="stream-fps">-- FPS</span>
+          </div>
         </div>
-        <div class="stream-label-right">
-          <span class="stream-meta" id="stream-meta">160×120 → 480×360</span>
-          <span class="stream-fps" id="stream-fps">-- FPS</span>
+
+        <!-- Live Detection Alert Strip -->
+        <div class="detection-strip" id="detection-strip">
+          <span class="detection-pill detection-pill--clear" id="detection-summary">Waiting for feed…</span>
+        </div>
+
+        <!-- Video viewport -->
+        <div class="stream-viewport" id="stream-viewport">
+
+          <!-- Diagonal scanline overlay -->
+          <div class="scanline-overlay" aria-hidden="true"></div>
+
+          <!-- Corner bracket overlays (4 individual corners) -->
+          <div class="corner-bracket corner-tl" aria-hidden="true"></div>
+          <div class="corner-bracket corner-tr" aria-hidden="true"></div>
+          <div class="corner-bracket corner-bl" aria-hidden="true"></div>
+          <div class="corner-bracket corner-br" aria-hidden="true"></div>
+
+          <!-- Timestamp overlay on the video -->
+          <div class="viewport-timestamp" id="viewport-timestamp">
+            <span id="viewport-time">00:00:00</span>
+            <span class="viewport-date" id="viewport-date">2026-01-01</span>
+          </div>
+
+          <!-- Feed image -->
+          <img
+            id="feed-image"
+            src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            alt="Live surveillance feed from ESP32-CAM"
+            style="opacity: 0;"
+          />
+
+          <!-- Offline placeholder -->
+          <div class="offline-placeholder" id="offline-placeholder">
+            <div class="offline-icon-ring">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </div>
+            <div class="offline-text-group">
+              <div class="offline-text">System Offline (No Feed)</div>
+              <div class="offline-sub">ESP32-CAM disconnected or low-network outage</div>
+            </div>
+            <div class="offline-signal-bars">
+              <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stream bottom stats -->
+        <div class="stream-footer">
+          <div class="stream-stat" id="stat-frames">
+            FRAMES <span class="value">0</span>
+          </div>
+          <div class="stream-stat" id="stat-status">
+            STATUS <span class="value red">NO SIGNAL</span>
+          </div>
+          <div class="stream-stat" id="stat-latency">
+            LATENCY <span class="value" id="stat-latency-val">--</span>
+          </div>
+          <div class="stream-stat" id="stat-resolution">
+            RES <span class="value">480×360</span>
+          </div>
         </div>
       </div>
 
-      <!-- Video viewport -->
-      <div class="stream-viewport" id="stream-viewport">
-
-        <!-- Diagonal scanline overlay -->
-        <div class="scanline-overlay" aria-hidden="true"></div>
-
-        <!-- Corner bracket overlays (4 individual corners) -->
-        <div class="corner-bracket corner-tl" aria-hidden="true"></div>
-        <div class="corner-bracket corner-tr" aria-hidden="true"></div>
-        <div class="corner-bracket corner-bl" aria-hidden="true"></div>
-        <div class="corner-bracket corner-br" aria-hidden="true"></div>
-
-        <!-- Timestamp overlay on the video -->
-        <div class="viewport-timestamp" id="viewport-timestamp">
-          <span id="viewport-time">00:00:00</span>
-          <span class="viewport-date" id="viewport-date">2026-01-01</span>
+      <!-- Recent Sightings Panel -->
+      <section class="sightings-panel" aria-label="Recent Wildlife & Human Sightings">
+        <div class="sightings-header">
+          <span class="sightings-title">🐾 Recent Wildlife & Human Sightings</span>
+          <span class="sightings-count" id="sightings-count">0 events</span>
         </div>
-
-        <!-- Feed image -->
-        <img
-          id="feed-image"
-          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-          alt="Live surveillance feed from ESP32-CAM"
-          style="opacity: 0;"
-        />
-
-        <!-- Offline placeholder -->
-        <div class="offline-placeholder" id="offline-placeholder">
-          <div class="offline-icon-ring">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-          </div>
-          <div class="offline-text-group">
-            <div class="offline-text">System Offline (No Feed)</div>
-            <div class="offline-sub">Camera disconnected or publisher stopped</div>
-          </div>
-          <div class="offline-signal-bars">
-            <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
-          </div>
+        <div class="sightings-list" id="sightings-list">
+          <div class="sightings-empty">No animals or persons detected yet.</div>
         </div>
-      </div>
-
-      <!-- Stream bottom stats -->
-      <div class="stream-footer">
-        <div class="stream-stat" id="stat-frames">
-          FRAMES <span class="value">0</span>
-        </div>
-        <div class="stream-stat" id="stat-status">
-          STATUS <span class="value red">NO SIGNAL</span>
-        </div>
-        <div class="stream-stat" id="stat-latency">
-          LATENCY <span class="value" id="stat-latency-val">--</span>
-        </div>
-        <div class="stream-stat" id="stat-resolution">
-          RES <span class="value">480×360</span>
-        </div>
-      </div>
+      </section>
     </div>
   </main>
 
   <!-- ═══ FOOTER ═══ -->
   <footer class="footer">
     <p class="footer-text">
-      <span>Efficient Compression Pipeline</span>
+      <span>Offline Edge AI (YOLOv8-OIV7)</span>
       <span class="footer-divider">|</span>
-      Developed for Low-Bandwidth Devices
+      Forest Low-Bandwidth Ready
       <span class="footer-divider">|</span>
-      <span class="footer-secure">🔒 End-to-End Encrypted</span>
+      <span class="footer-secure">ESP32-CAM Serial Pipeline</span>
     </p>
   </footer>
 
