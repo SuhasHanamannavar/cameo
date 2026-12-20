@@ -528,38 +528,47 @@ def main():
 
     yolo_model, target_indices, face_cascade = load_detector()
 
-    print(f"\n[INFO] Opening serial port {port}...")
-    try:
-        ser = serial.Serial(port, BAUD_RATE, timeout=2)
-    except serial.SerialException as e:
-        print(f"[FATAL] Cannot open {port}: {e}")
-        available = list(serial.tools.list_ports.comports())
-        if available:
-            print("\n[INFO] Available COM ports detected:")
-            for p in available:
-                print(f"  - {p.device}: {p.description}")
-        else:
-            print("\n[INFO] No active COM ports found.")
-            print("       Ensure your USB-to-TTL converter is plugged in and its driver is installed.")
-        sys.exit(1)
-
-    print("[INFO] Serial port opened. Waiting for ESP32-CAM frames...\n")
-
+    print(f"\n[INFO] Waiting for serial port {port}...")
     frame_num = 0
     consecutive_errors = 0
     last_heartbeat_upload = 0.0
+    ser = None
 
     try:
         while True:
-            ser.reset_input_buffer()
-            find_sync_header(ser)
+            if ser is None or not ser.is_open:
+                active_port = select_serial_port(args.port)
+                try:
+                    ser = serial.Serial(active_port, BAUD_RATE, timeout=2)
+                    print(f"[INFO] Serial port {active_port} opened. Waiting for ESP32-CAM frames...\n")
+                    consecutive_errors = 0
+                except serial.SerialException as e:
+                    print(f"[WAIT] Waiting for USB-to-TTL ESP32-CAM on {active_port} ({e})... retrying in 3s")
+                    time.sleep(3)
+                    continue
 
-            jpeg_data = read_frame_payload(ser)
+            try:
+                ser.reset_input_buffer()
+                find_sync_header(ser)
+                jpeg_data = read_frame_payload(ser)
+            except serial.SerialException as e:
+                print(f"\n[WARN] Serial connection lost ({e}). Reconnecting...")
+                try:
+                    ser.close()
+                except Exception:
+                    pass
+                ser = None
+                time.sleep(2)
+                continue
+
             if jpeg_data is None:
                 consecutive_errors += 1
                 if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
                     print("[WARN] Too many consecutive errors, resetting serial...")
-                    ser.reset_input_buffer()
+                    try:
+                        ser.reset_input_buffer()
+                    except serial.SerialException:
+                        pass
                     consecutive_errors = 0
                 continue
 
@@ -600,7 +609,11 @@ def main():
         print(f"  Total frames skipped:   {frames_skipped}")
         print(f"  Pending queued alerts:  {len(retry_queue)}")
     finally:
-        ser.close()
+        if ser is not None:
+            try:
+                ser.close()
+            except Exception:
+                pass
         print("[INFO] Serial port closed.")
 
 
