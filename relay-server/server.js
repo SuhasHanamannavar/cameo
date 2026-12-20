@@ -12,6 +12,8 @@
  *   GET  /health        — Health check endpoint
  */
 
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 
@@ -21,6 +23,12 @@ const PORT = process.env.PORT || 3001;
 // ─── Middleware ───────────────────────────────────────────────
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+// Serve local dashboard at http://localhost:3001 if frontend directory exists
+const frontendDir = path.join(__dirname, '..', 'frontend');
+if (fs.existsSync(frontendDir)) {
+  app.use(express.static(frontendDir));
+}
 
 // ─── In-Memory Frame & Alert Store ───────────────────────────
 let latestFrame = null;
