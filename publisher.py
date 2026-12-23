@@ -55,6 +55,8 @@ try:
 except ImportError:
     YOLO_AVAILABLE = False
 
+from notifier import AlertNotifier
+
 # ═══════════════════════════════════════════════════════════════
 # ▸ CONFIGURATION
 # ═══════════════════════════════════════════════════════════════
@@ -338,7 +340,7 @@ def read_frame_payload(ser):
     return bytes(jpeg_data)
 
 
-def process_frame(jpeg_bytes, yolo_model, target_indices, face_cascade, conf_thresh, forest_mode):
+def process_frame(jpeg_bytes, yolo_model, target_indices, face_cascade, conf_thresh, forest_mode, notifier=None):
     """
     Decode ESP32-CAM JPEG, upscale, run offline animal+human AI detection,
     draw color-coded bounding boxes, save local sightings, and encode JPEG.
@@ -419,6 +421,7 @@ def process_frame(jpeg_bytes, yolo_model, target_indices, face_cascade, conf_thr
         cv2.putText(frame, tag, (x1 + 3, ty - 4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.45, text_color, 1, cv2.LINE_AA)
 
+    saved_path = None
     if detections:
         summary = ", ".join(f"{d['label']}({int(d['conf']*100)}%)" for d in detections)
         prefix = "[ALERT!!]" if alert_level == "danger" else "[DETECT]"
@@ -437,11 +440,16 @@ def process_frame(jpeg_bytes, yolo_model, target_indices, face_cascade, conf_thr
     if not success:
         return None, [], "none"
 
+    jpeg_out = encoded.tobytes()
+
+    if notifier is not None:
+        notifier.notify_if_needed(detections, alert_level, jpeg_out, saved_path)
+
     meta_list = [
         {"label": d["label"], "category": d["category"], "confidence": round(d["conf"], 2)}
         for d in detections
     ]
-    return encoded.tobytes(), meta_list, alert_level
+    return jpeg_out, meta_list, alert_level
 
 
 def post_payload(relay_url, payload, timeout=5):
@@ -515,6 +523,8 @@ def main():
 
     port = select_serial_port(args.port)
     relay_url = detect_relay_url(args.relay)
+    notifier = AlertNotifier()
+    alerts_status = "ENABLED (Email/WhatsApp)" if notifier.is_any_channel_enabled() else "DISABLED (edit alerts_config.json)"
 
     print("=" * 64)
     print("  ESP32-CAM Forest Surveillance Publisher (USB-to-TTL Only)")
@@ -523,6 +533,7 @@ def main():
     print(f"  Output:      {OUTPUT_WIDTH}x{OUTPUT_HEIGHT}")
     print(f"  AI Mode:     100% OFFLINE (Humans + Wild/Forest Animals)")
     print(f"  Forest Mode: {'FORCED ON' if args.forest else 'AUTO-ADAPTIVE'}")
+    print(f"  Alerts:      {alerts_status}")
     print(f"  Captures:    {CAPTURES_DIR}")
     print("=" * 64)
 
@@ -576,7 +587,7 @@ def main():
             forest_mode = args.forest or auto_forest_active
 
             processed, detections, alert_level = process_frame(
-                jpeg_data, yolo_model, target_indices, face_cascade, args.conf, forest_mode
+                jpeg_data, yolo_model, target_indices, face_cascade, args.conf, forest_mode, notifier=notifier
             )
             if processed is None:
                 continue

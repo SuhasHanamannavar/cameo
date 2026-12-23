@@ -1,0 +1,22 @@
+{
+  "alert_categories": ["person", "danger"],
+  "cooldown_seconds": 30,
+  "email": {
+    "enabled": false,
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 465,
+    "sender_email": "your_gmail@gmail.com",
+    "app_password": "your_16_char_gmail_app_password",
+    "recipient_email": "receiver_email@gmail.com"
+  },
+  "whatsapp": {
+    "enabled": false,
+    "provider": "callmebot",
+    "phone": "+91XXXXXXXXXX",
+    "apikey": "your_callmebot_apikey",
+    "twilio_account_sid": "",
+    "twilio_auth_token": "",
+    "twilio_from": "whatsapp:+14155238886",
+    "twilio_to": "whatsapp:+91XXXXXXXXXX"
+  }
+}

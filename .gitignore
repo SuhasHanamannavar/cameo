@@ -8,8 +8,9 @@ __pycache__/
 *$py.class
 *.log
 
-# Local Forest Captures & Offline AI Model Weights
+# Local Forest Captures, Alert Credentials & Offline AI Model Weights
 captures/
+alerts_config.json
 models/*.pt
 models/*.onnx
 
